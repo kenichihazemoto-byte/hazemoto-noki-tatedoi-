@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>軒樋・竪樋 サイズ判定シミュレーター | ハゼモト建設株式会社</title>
+<style>
+  .viz-root{
+    color-scheme: light;
+    --surface-1:#fcfcfb; --page:#f4f5f2;
+    --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
+    --grid:#e1e0d9; --baseline:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --series-required:#1baf7a; /* aqua = required flow/area */
+    --series-capacity:#2a78d6; /* blue = product capacity */
+    --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+    --brand:#1c4e8a; --brand-dark:#123863;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--page); color:var(--text-primary);
+    font-family:"Hiragino Sans","Yu Gothic",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.7; padding-bottom:60px;
+  }
+  header.top{
+    background:linear-gradient(135deg,var(--brand),var(--brand-dark));
+    color:#fff; padding:28px 20px 24px;
+  }
+  header.top .wrap{max-width:960px;margin:0 auto;}
+  header.top h1{margin:0 0 6px; font-size:22px; letter-spacing:.02em;}
+  header.top p{margin:0; font-size:13px; opacity:.88;}
+  .container{max-width:960px;margin:0 auto;padding:0 20px;}
+  .card{
+    background:var(--surface-1); border:1px solid var(--border); border-radius:10px;
+    padding:20px 22px; margin-top:20px; box-shadow:0 1px 3px rgba(0,0,0,.04);
+  }
+  .card h2{
+    font-size:16px; margin:0 0 4px; display:flex; align-items:center; gap:8px;
+  }
+  .card h2 .num{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px;height:22px;border-radius:50%; background:var(--brand); color:#fff;
+    font-size:12px; font-weight:700; flex:none;
+  }
+  .card .desc{font-size:12.5px; color:var(--text-secondary); margin:0 0 16px;}
+  .notice{
+    background:#fff8e6; border:1px solid #f0d99a; border-radius:8px; padding:12px 16px;
+    font-size:12.5px; color:#6b5100; margin-top:16px;
+  }
+  .notice b{color:#3d2f00;}
+  label{font-size:13px; color:var(--text-secondary); display:block; margin-bottom:4px;}
+  .row{display:flex; flex-wrap:wrap; gap:16px; margin-bottom:14px;}
+  .field{flex:1 1 180px; min-width:150px;}
+  input[type=number], select{
+    width:100%; padding:8px 10px; border:1px solid var(--baseline); border-radius:6px;
+    font-size:14px; background:#fff; color:var(--text-primary);
+  }
+  input[type=number]:focus, select:focus{outline:2px solid var(--brand); outline-offset:1px;}
+  .seg{
+    display:inline-flex; border:1px solid var(--baseline); border-radius:8px; overflow:hidden;
+  }
+  .seg button{
+    border:none; background:#fff; padding:8px 14px; font-size:13px; cursor:pointer;
+    color:var(--text-secondary); border-right:1px solid var(--baseline);
+  }
+  .seg button:last-child{border-right:none;}
+  .seg button.active{background:var(--brand); color:#fff; font-weight:700;}
+  .systems{display:flex; flex-direction:column; gap:14px;}
+  .sysrow{
+    border:1px solid var(--grid); border-radius:8px; padding:14px 16px; background:#fbfbfa;
+  }
+  .sysrow-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+  .sysrow-head .name{font-weight:700; font-size:13.5px;}
+  .sysrow-head .area-out{font-size:12.5px; color:var(--text-secondary);}
+  .btn{
+    background:var(--brand); color:#fff; border:none; border-radius:7px; padding:10px 18px;
+    font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .btn.secondary{background:#fff; color:var(--brand); border:1px solid var(--brand);}
+  .btn.small{padding:5px 10px; font-size:12px; font-weight:600;}
+  .btn.ghost{background:transparent; color:var(--critical); border:1px solid transparent;}
+  .actions{display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;}
+  table{width:100%; border-collapse:collapse; font-size:13px; margin-top:6px;}
+  th,td{padding:8px 10px; text-align:left; border-bottom:1px solid var(--grid);}
+  th{color:var(--text-muted); font-weight:600; font-size:12px;}
+  td.num, th.num{text-align:right; font-variant-numeric:tabular-nums;}
+  .badge{
+    display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:20px;
+    font-size:12px; font-weight:700; white-space:nowrap;
+  }
+  .badge.good{background:rgba(12,163,12,.12); color:#086b08;}
+  .badge.warning{background:rgba(250,178,25,.18); color:#7a5200;}
+  .badge.critical{background:rgba(208,59,59,.12); color:#a12a2a;}
+  .badge::before{content:"●"; font-size:8px;}
+  .bar-wrap{margin:10px 0 4px;}
+  .bar-label{display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary); margin-bottom:3px;}
+  .bar-track{background:var(--grid); border-radius:4px; height:14px; position:relative; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:4px 0 0 4px;}
+  .legend{display:flex; gap:16px; font-size:12px; color:var(--text-secondary); margin-top:8px;}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:10px;height:10px;border-radius:2px;display:inline-block;}
+  .summary-banner{
+    display:flex; align-items:center; gap:14px; padding:16px 18px; border-radius:10px; margin-top:20px;
+    font-size:15px; font-weight:700;
+  }
+  .summary-banner.good{background:rgba(12,163,12,.10); color:#086b08; border:1px solid rgba(12,163,12,.35);}
+  .summary-banner.critical{background:rgba(208,59,59,.10); color:#a12a2a; border:1px solid rgba(208,59,59,.35);}
+  .summary-banner .icon{font-size:26px;}
+  footer{max-width:960px;margin:30px auto 0;padding:0 20px;font-size:11.5px;color:var(--text-muted);}
+  .disclaimer{
+    background:#fff; border:1px dashed var(--baseline); border-radius:8px; padding:14px 16px;
+    font-size:12px; color:var(--text-secondary); margin-top:26px;
+  }
+  .stepper{display:flex; align-items:center; gap:8px;}
+  .stepper button{
+    width:30px;height:30px;border-radius:6px;border:1px solid var(--baseline); background:#fff;
+    font-size:16px; cursor:pointer; color:var(--brand); font-weight:700;
+  }
+  .stepper input{width:54px; text-align:center;}
+  .radio-inline{display:flex; gap:18px; font-size:13px; color:var(--text-primary); align-items:center;}
+  .radio-inline label{display:flex; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--text-primary);}
+  .helptext{font-size:11.5px; color:var(--text-muted); margin-top:-8px; margin-bottom:12px;}
+  @media print{
+    header.top{background:#fff !important; color:#000 !important;}
+    .actions, .no-print{display:none !important;}
+    .card{box-shadow:none; break-inside:avoid;}
+  }
+</style>
+</head>
+<body class="viz-root">
+
+<header class="top">
+  <div class="wrap">
+    <h1>軒樋・竪樋 サイズ判定シミュレーター</h1>
+    <p>ハゼモト建設株式会社　｜　対応製品：デンカアステック レガリアRG155F（軒樋）</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="disclaimer">
+    <b>ご利用にあたって：</b>本ツールは、メーカーカタログの排水性能データをもとに、軒樋・竪樋の「サイズ・本数の目安」を概算する簡易シミュレーターです。
+    実際の採用にあたっては、屋根伏図・矩計図等に基づく設計者・施工者による最終確認が必要です。本ツールの結果のみで施工仕様を確定しないようお願いいたします。
+  </div>
+
+  <!-- STEP 1: 屋根条件 -->
+  <div class="card">
+    <h2><span class="num">1</span>屋根の形状と排水面積</h2>
+    <p class="desc">建物の屋根形状を選び、寸法を入力してください。屋根面積は自動計算されます（屋根伏図がある場合は「面積を直接入力」を選ぶと正確です）。</p>
+
+    <div class="row">
+      <div class="field" style="flex:1 1 100%;">
+        <label>屋根形状 / 入力方法</label>
+        <div class="seg" id="modeSeg">
+          <button data-mode="mono" class="active">片流れ（1系統）</button>
+          <button data-mode="gable">切妻・左右対称（2系統）</button>
+          <button data-mode="custom">系統ごとに面積を直接入力</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dimInputs">
+      <div class="row">
+        <div class="field">
+          <label>軒の長さ L（m）<span title="軒樋を取り付ける辺の長さ">ⓘ</span></label>
+          <input type="number" id="lenL" value="14.56" step="0.01" min="0.1">
+        </div>
+        <div class="field" id="depthField">
+          <label id="depthLabel">屋根の流れ長さ D（m）</label>
+          <input type="number" id="lenD" value="4.55" step="0.01" min="0.1">
+        </div>
+        <div class="field">
+          <label>軒の出・追加分（mm）</label>
+          <input type="number" id="overhang" value="0" step="10" min="0">
+        </div>
+      </div>
+      <p class="helptext" id="dimHelp">面積 ＝ (L＋軒の出) × (D＋軒の出) として概算します。</p>
+    </div>
+
+    <div id="customSystems" style="display:none;">
+      <div class="systems" id="systemsList"></div>
+      <div class="actions">
+        <button class="btn small secondary" id="addSystem">＋ 系統を追加</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:6px;">
+      <div class="field" style="flex:1 1 100%;">
+        <div class="notice" id="areaSummary"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: 屋根仕上材と屋根勾配（雨仕舞い）の確認 -->
+  <div class="card">
+    <h2><span class="num">2</span>屋根仕上材と屋根勾配の確認</h2>
+    <p class="desc">
+      ここでいう「屋根勾配」は<b>屋根そのものの傾き</b>（矩計図・立面図に記載される意匠上の勾配。例：10分の1）のことで、
+      次のステップで扱う「軒樋自体の水はけ勾配」（mm/m単位のごく小さな値）とは別物です。
+      木造住宅で多いガルバリウム鋼板は、葺き方によって必要な最低勾配が大きく異なり、
+      折板（工場・倉庫等でよく使われる大判の鋼板屋根）のような緩勾配では雨仕舞いが成立しない場合があるため、ここで先に確認します。
+    </p>
+    <div class="row">
+      <div class="field">
+        <label>屋根の仕上材</label>
+        <select id="roofMaterial"></select>
+      </div>
+      <div class="field">
+        <label>実際の屋根勾配</label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input type="number" id="roofPitchNum" value="3" step="0.1" min="0">
+          <span style="color:var(--text-secondary); font-size:13px;">／10</span>
+        </div>
+      </div>
+      <div class="field" id="customMinSlopeField" style="display:none;">
+        <label>この屋根材の最低勾配（カタログ値、10分の◯で入力）</label>
+        <input type="number" id="customMinSlope" value="3" step="0.1" min="0">
+      </div>
+    </div>
+    <div id="roofPitchResult"></div>
+  </div>
+
+  <!-- STEP 3: 降雨・軒樋の水勾配 -->
+  <div class="card">
+    <h2><span class="num">3</span>降雨強度と軒樋の水勾配</h2>
+    <p class="desc">カタログ値は降雨強度100mm/h基準です。局地的な豪雨を見込む場合は数値を上げて再判定できます。ここでの「勾配」は軒樋トイ自体に付ける微小な水はけ勾配で、上記の屋根勾配とは別の設定値です。</p>
+    <div class="row">
+      <div class="field">
+        <label>設計降雨強度（mm/h）</label>
+        <input type="number" id="rainfall" value="100" step="5" min="50" max="300">
+      </div>
+      <div class="field">
+        <label>軒樋の流し勾配</label>
+        <select id="slopeSelect">
+          <option value="0.001">1/1000（最小）</option>
+          <option value="0.003" selected>3/1000（推奨）</option>
+          <option value="0.005">5/1000（急勾配）</option>
+          <option value="custom">カスタム入力</option>
+        </select>
+      </div>
+      <div class="field" id="customSlopeField" style="display:none;">
+        <label>カスタム勾配（分の1000で入力）例：2 → 2/1000</label>
+        <input type="number" id="customSlope" value="2" step="0.1" min="0.5" max="10">
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: 竪樋条件 -->
+  <div class="card">
+    <h2><span class="num">4</span>竪樋（本数・分配）</h2>
+    <p class="desc">系統ごとに竪樋の本数と、雨水の分配方法を設定します。</p>
+    <div id="downspoutConfig"></div>
+  </div>
+
+  <div class="actions no-print">
+    <button class="btn" id="calcBtn">判定する</button>
+    <button class="btn secondary" id="printBtn">結果を印刷 / PDF保存</button>
+  </div>
+
+  <div id="results"></div>
+
+  <footer>
+    <p>本シミュレーターは公開データ（デンカアステック株式会社 製品カタログ）を参照して作成した概算ツールであり、メーカー公式の設計ツールではありません。最終仕様は必ず設計者・施工者にご確認ください。<br>
+    お問い合わせ：ハゼモト建設株式会社</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- catalog data (デンカアステック レガリアRG155F 系) ----
+  // 実測3点（降雨強度100mm/h基準）から近似指数を算出（Manning則に整合、指数≒0.511）
+  var GUTTER_BASE_Q = 2.03;      // L/s at slope 1/1000
+  var GUTTER_EXP    = 0.511;
+  var GUTTER_KNOWN  = [
+    {slope:0.001, label:"1/1000", q:2.03},
+    {slope:0.003, label:"3/1000", q:3.56},
+    {slope:0.005, label:"5/1000", q:4.62}
+  ];
+  var DOWNSPOUTS = [
+    {key:"60",  label:"60F・60（丸）",   q:2.09},
+    {key:"K35", label:"K35F・K35（角）", q:2.39},
+    {key:"75",  label:"75（丸）",       q:3.29}
+  ];
+
+  // ---- 屋根仕上材ごとの最低勾配の目安（10分の◯表記のratio値） ----
+  // 出典：一般的な業界目安（施工管理の教科書／アメピタ等の公開情報を参照）。
+  // メーカー・工法・地域により異なるため、必ず採用製品の技術資料で最終確認すること。
+  var ROOF_MATERIALS = [
+    {key:"setsuban", label:"折板葺き（大波・重ね形など／工場・倉庫・車庫等）", min:0.03,
+      note:"金属屋根協会等の目安で3/100以上。継ぎ目が流れ方向のみのため緩勾配でも成立しやすい構法です。"},
+    {key:"tateba",   label:"縦葺き金属（立平葺き・瓁棒葺き）", min:0.1,
+      note:"一般的な目安は1/10（1寸）以上。製品によっては5/100まで対応可としているものもありますが、必ずメーカー仕様を確認してください。"},
+    {key:"yokoba",   label:"横葺き金属（一文字葺き等／ガルバリウム鋼板で最も多い仕様）", min:0.3,
+      note:"一般的な目安は3/10（3寸）以上。水平方向の重ね目が多く、緩勾配では毛細管現象による雨水の逆流・浸入リスクが高まります。木造住宅の屋根で最も採用が多い仕様のため、ここが不足しやすいポイントです。"},
+    {key:"slate",    label:"化粧スレート葺き（コロニアル等）", min:0.3,
+      note:"目安は3/10以上（流れ長さが長いほど、より急勾配が必要）。"},
+    {key:"kawara",   label:"陶器瓦・和瓦", min:0.4,
+      note:"目安は4/10以上。"},
+    {key:"shingle",  label:"アスファルトシングル", min:0.35,
+      note:"目安は3.5/10以上。"},
+    {key:"flat",     label:"陸屋根（防水仕上げ・パラペット納まり）", min:0.01,
+      note:"防水仕様の目安は1/100〜1/50程度。屋上排水溝は1/200以上を別途確保します。"},
+    {key:"custom",   label:"その他（採用製品の最低勾配を直接入力）", min:null,
+      note:"採用予定の屋根材メーカーが指定する最低勾配をカタログ等で確認し、右の欄に入力してください。"}
+  ];
+
+  function gutterQ(slope){
+    var known = GUTTER_KNOWN.find(function(k){ return Math.abs(k.slope - slope) < 1e-9; });
+    if (known) return known.q;
+    return GUTTER_BASE_Q * Math.pow(slope/0.001, GUTTER_EXP);
+  }
+
+  // ---- state ----
+  var mode = "mono";
+  var customSystems = []; // {id, name, area}
+  var sysCounter = 0;
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function fmt(n, d){ d = d===undefined?2:d; return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+
+  // ---- 屋根仕上材・屋根勾配チェック ----
+  var roofSelect = $("roofMaterial");
+  ROOF_MATERIALS.forEach(function(m){
+    var opt = document.createElement("option");
+    opt.value = m.key; opt.textContent = m.label;
+    roofSelect.appendChild(opt);
+  });
+  roofSelect.value = "yokoba"; // 木造住宅で最も多い仕様を既定値に
+
+  function currentRoofMaterial(){
+    return ROOF_MATERIALS.find(function(m){ return m.key === roofSelect.value; });
+  }
+  function currentMinSlope(){
+    var m = currentRoofMaterial();
+    if (m.key === "custom") return (parseFloat($("customMinSlope").value)||0)/10;
+    return m.min;
+  }
+
+  function roofPitchStatusHtml(){
+    var m = currentRoofMaterial();
+    var pitch = (parseFloat($("roofPitchNum").value)||0)/10;
+    var minSlope = currentMinSlope();
+    var ok = pitch >= minSlope;
+    var badgeCls = ok ? "good" : "critical";
+    var badgeLabel = ok ? "適合（最低勾配を満たしています）" : "勾配不足の可能性（雨仕舞いに注意）";
+    return '<div class="notice" style="background:'+(ok?'#eef8ee':'#fdecec')+'; border-color:'+(ok?'#bfe3bf':'#f0bdbd')+'; color:'+(ok?'#0b5e0b':'#7a1f1f')+';">' +
+      '<span class="badge '+badgeCls+'" style="margin-right:8px;">'+badgeLabel+'</span>' +
+      '入力値：屋根勾配 '+fmt(pitch*10,1)+'/10　｜　'+m.label+'の目安：最低 '+fmt(minSlope*10,2)+'/10 以上<br>' +
+      '<span style="font-size:11.5px;">'+m.note+'</span>' +
+      '</div>';
+  }
+
+  function updateRoofPitchCheck(){
+    $("customMinSlopeField").style.display = (roofSelect.value === "custom") ? "block" : "none";
+    $("roofPitchResult").innerHTML = roofPitchStatusHtml();
+  }
+  roofSelect.addEventListener("change", updateRoofPitchCheck);
+  $("roofPitchNum").addEventListener("input", updateRoofPitchCheck);
+  $("customMinSlope").addEventListener("input", updateRoofPitchCheck);
+
+  // ---- mode switching ----
+  document.querySelectorAll("#modeSeg button").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("#modeSeg button").forEach(function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+      mode = btn.getAttribute("data-mode");
+      $("dimInputs").style.display = (mode==="custom") ? "none" : "block";
+      $("customSystems").style.display = (mode==="custom") ? "block" : "none";
+      $("depthLabel").textContent = (mode==="gable") ? "建物全体の奥行き D（m）※両側合計" : "屋根の流れ長さ D（m）";
+      $("dimHelp").textContent = (mode==="gable")
+        ? "各系統の面積 ＝ L × (D/2 ＋ 軒の出) として、左右対称に概算します。"
+        : "面積 ＝ (L＋軒の出) × (D＋軒の出) として概算します。";
+      if (mode==="custom" && customSystems.length===0){ addSystemRow(); addSystemRow(); }
+      renderDownspoutConfig();
+      updateAreaSummary();
+    });
+  });
+
+  $("slopeSelect").addEventListener("change", function(){
+    $("customSlopeField").style.display = (this.value==="custom") ? "block" : "none";
+  });
+
+  [$("lenL"), $("lenD"), $("overhang"), $("rainfall")].forEach(function(el){
+    el.addEventListener("input", updateAreaSummary);
+  });
+
+  // ---- custom systems ----
+  function addSystemRow(presetName, presetArea){
+    sysCounter++;
+    var id = "sys" + sysCounter;
+    customSystems.push({id:id, name: presetName || ("系統 " + sysCounter), area: presetArea || 30});
+    renderCustomSystems();
+    renderDownspoutConfig();
+  }
+
+  function renderCustomSystems(){
+    var wrap = $("systemsList");
+    wrap.innerHTML = "";
+    customSystems.forEach(function(sys){
+      var row = document.createElement("div");
+      row.className = "sysrow";
+      row.innerHTML =
+        '<div class="sysrow-head">' +
+          '<input type="text" value="'+sys.name+'" data-role="name" data-id="'+sys.id+'" style="font-weight:700;font-size:13.5px;border:none;background:transparent;width:140px;padding:2px 0;">' +
+          '<button class="btn ghost small" data-remove="'+sys.id+'">削除</button>' +
+        '</div>' +
+        '<div class="row" style="margin-bottom:0;">' +
+          '<div class="field"><label>屋根面積（㎡）</label><input type="number" data-role="area" data-id="'+sys.id+'" value="'+sys.area+'" min="1" step="0.1"></div>' +
+        '</div>';
+      wrap.appendChild(row);
+    });
+    wrap.querySelectorAll('[data-role="name"]').forEach(function(inp){
+      inp.addEventListener("input", function(){
+        var s = customSystems.find(function(x){return x.id===inp.getAttribute("data-id");});
+        s.name = inp.value; renderDownspoutConfig(); updateAreaSummary();
+      });
+    });
+    wrap.querySelectorAll('[data-role="area"]').forEach(function(inp){
+      inp.addEventListener("input", function(){
+        var s = customSystems.find(function(x){return x.id===inp.getAttribute("data-id");});
+        s.area = parseFloat(inp.value)||0; updateAreaSummary();
+      });
+    });
+    wrap.querySelectorAll('[data-remove]').forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var id = btn.getAttribute("data-remove");
+        customSystems = customSystems.filter(function(x){return x.id!==id;});
+        renderCustomSystems(); renderDownspoutConfig(); updateAreaSummary();
+      });
+    });
+  }
+  $("addSystem").addEventListener("click", function(){ addSystemRow(); });
+
+  // ---- derive systems list for current mode ----
+  function getSystems(){
+    var L = parseFloat($("lenL").value)||0;
+    var D = parseFloat($("lenD").value)||0;
+    var oh = (parseFloat($("overhang").value)||0)/1000;
+    if (mode === "mono"){
+      var area = (L+oh)*(D+oh);
+      return [{id:"mono", name:"片流れ（軒樋1本）", area:area, eave:L}];
+    } else if (mode === "gable"){
+      var areaEach = L * (D/2 + oh);
+      return [
+        {id:"gable-a", name:"切妻・片側A", area:areaEach, eave:L},
+        {id:"gable-b", name:"切妻・片側B", area:areaEach, eave:L}
+      ];
+    } else {
+      return customSystems.map(function(s){ return {id:s.id, name:s.name, area:s.area, eave:null}; });
+    }
+  }
+
+  function updateAreaSummary(){
+    var systems = getSystems();
+    var total = systems.reduce(function(a,s){return a+s.area;},0);
+    var lines = systems.map(function(s){ return s.name+"：約 "+fmt(s.area,1)+" ㎡"; }).join("　／　");
+    $("areaSummary").innerHTML = "<b>算出された屋根排水面積</b>　"+ (lines || "―") +"　｜　合計：<b>"+fmt(total,1)+" ㎡</b>";
+    renderDownspoutConfig();
+  }
+
+  // ---- downspout config UI ----
+  var downspoutState = {}; // id -> {count, worstcase}
+
+  function renderDownspoutConfig(){
+    var systems = getSystems();
+    var wrap = $("downspoutConfig");
+    wrap.innerHTML = "";
+    systems.forEach(function(sys){
+      if (!downspoutState[sys.id]){
+        var suggested = sys.eave ? Math.max(2, Math.ceil(sys.eave/10)) : 2;
+        downspoutState[sys.id] = {count: suggested, worstcase: false};
+      }
+      var st = downspoutState[sys.id];
+      var row = document.createElement("div");
+      row.className = "sysrow";
+      row.innerHTML =
+        '<div class="sysrow-head"><div class="name">'+sys.name+'</div><div class="area-out">面積 約 '+fmt(sys.area,1)+' ㎡</div></div>' +
+        '<div class="row" style="align-items:center;">' +
+          '<div class="field" style="flex:0 0 auto;">' +
+            '<label>竪樋 本数</label>' +
+            '<div class="stepper">' +
+              '<button data-dec="'+sys.id+'">−</button>' +
+              '<input type="number" id="cnt-'+sys.id+'" value="'+st.count+'" min="1" max="12" readonly>' +
+              '<button data-inc="'+sys.id+'">＋</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="field" style="flex:1 1 260px;">' +
+            '<label>分配の考え方</label>' +
+            '<div class="radio-inline">' +
+              '<label><input type="radio" name="dist-'+sys.id+'" value="equal" '+(!st.worstcase?"checked":"")+'> 各竪樋に均等分配</label>' +
+              '<label><input type="radio" name="dist-'+sys.id+'" value="worst" '+(st.worstcase?"checked":"")+'> 1本に集中（片流れ等の最悪ケース）</label>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      wrap.appendChild(row);
+    });
+
+    wrap.querySelectorAll('[data-inc]').forEach(function(b){
+      b.addEventListener("click", function(){
+        var id=b.getAttribute("data-inc"); downspoutState[id].count=Math.min(12,downspoutState[id].count+1);
+        $("cnt-"+id).value = downspoutState[id].count;
+      });
+    });
+    wrap.querySelectorAll('[data-dec]').forEach(function(b){
+      b.addEventListener("click", function(){
+        var id=b.getAttribute("data-dec"); downspoutState[id].count=Math.max(1,downspoutState[id].count-1);
+        $("cnt-"+id).value = downspoutState[id].count;
+      });
+    });
+    wrap.querySelectorAll('input[type=radio]').forEach(function(r){
+      r.addEventListener("change", function(){
+        var id = r.name.replace("dist-","");
+        downspoutState[id].worstcase = (r.value==="worst");
+      });
+    });
+  }
+
+  // ---- calculation & rendering ----
+  function statusFor(marginPct){
+    if (marginPct >= 20) return {cls:"good", label:"適合（余裕あり）"};
+    if (marginPct >= 0)  return {cls:"warning", label:"適合（余裕小）"};
+    return {cls:"critical", label:"不足の可能性"};
+  }
+
+  function bar(requiredVal, capacityVal, unit){
+    var max = Math.max(requiredVal, capacityVal) * 1.15 || 1;
+    var reqPct = Math.min(100, (requiredVal/max)*100);
+    var capPct = Math.min(100, (capacityVal/max)*100);
+    return (
+      '<div class="bar-wrap">' +
+        '<div class="bar-label"><span>必要値</span><span>'+fmt(requiredVal,2)+' '+unit+'</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:'+reqPct+'%; background:var(--series-required);"></div></div>' +
+      '</div>' +
+      '<div class="bar-wrap">' +
+        '<div class="bar-label"><span>製品の許容能力</span><span>'+fmt(capacityVal,2)+' '+unit+'</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:'+capPct+'%; background:var(--series-capacity);"></div></div>' +
+      '</div>'
+    );
+  }
+
+  function runCalc(){
+    var systems = getSystems();
+    var rainfall = parseFloat($("rainfall").value)||100;
+    var slopeSel = $("slopeSelect").value;
+    var slope = slopeSel==="custom" ? (parseFloat($("customSlope").value)||1)/1000 : parseFloat(slopeSel);
+    var slopeLabelKnown = GUTTER_KNOWN.find(function(k){return Math.abs(k.slope-slope)<1e-9;});
+    var slopeLabel = slopeLabelKnown ? slopeLabelKnown.label : (fmt(slope*1000,1)+"/1000（参考値）");
+
+    var Q_gutter = gutterQ(slope);                 // L/s, 製品の物理的な排水能力（勾配で決まる）
+    var A_allow  = Q_gutter*3600/rainfall;         // ㎡, その降雨強度における許容流域面積
+
+    // 屋根仕上材の勾配チェック（軒樋・竪樋の容量とは別軸のチェック）
+    var roofMat = currentRoofMaterial();
+    var roofPitch = (parseFloat($("roofPitchNum").value)||0)/10;
+    var roofMinSlope = currentMinSlope();
+    var roofPitchOK = roofPitch >= roofMinSlope;
+
+    var allSystemsOK = true;
+    var html = '<div class="card">' +
+      '<h2><span class="num">✓</span>屋根仕上材の勾配チェック</h2>' +
+      roofPitchStatusHtml() +
+      '</div>';
+
+    systems.forEach(function(sys){
+      var st = downspoutState[sys.id] || {count:2, worstcase:false};
+      var count = st.count;
+      var Qreq_total = sys.area * rainfall / 3600; // L/s
+      var gutterMargin = ((A_allow - sys.area)/sys.area)*100;
+      var gStatus = statusFor(gutterMargin);
+      if (gStatus.cls === "critical") allSystemsOK = false;
+
+      html += '<div class="card">';
+      html += '<h2><span class="num">✓</span>'+sys.name+' の判定</h2>';
+
+      // gutter block
+      html += '<h3 style="font-size:14px;margin:10px 0 4px;">軒樋（レガリアRG155F・勾配 '+slopeLabel+'）</h3>';
+      html += '<div class="row" style="align-items:flex-start;">';
+      html += '<div class="field" style="flex:1 1 320px;">';
+      html += bar(sys.area, A_allow, "㎡");
+      html += '<div class="legend"><span><i style="background:var(--series-required)"></i>必要面積（この屋根の排水面積）</span><span><i style="background:var(--series-capacity)"></i>RG155Fの許容面積（設定条件下）</span></div>';
+      html += '</div>';
+      html += '<div class="field" style="flex:0 0 200px; text-align:right;">';
+      html += '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:6px;">判定</div>';
+      html += '<span class="badge '+gStatus.cls+'">'+gStatus.label+'</span>';
+      html += '<div style="font-size:12px;color:var(--text-secondary);margin-top:8px;">余裕率　'+(gutterMargin>=0?'+':'')+fmt(gutterMargin,0)+'%</div>';
+      html += '</div>';
+      html += '</div>';
+
+      // downspout block
+      html += '<h3 style="font-size:14px;margin:18px 0 4px;">竪樋　本数：'+count+'本　／　分配：'+(st.worstcase?'1本に集中（最悪ケース）':'均等分配')+'</h3>';
+      html += '<p class="desc" style="margin-bottom:8px;">系統の合計必要流量　Q = '+fmt(sys.area,1)+'㎡ × '+rainfall+'mm/h ÷ 3600 ＝ <b>'+fmt(Qreq_total,2)+' L/秒</b></p>';
+      html += '<table><thead><tr><th>竪樋タイプ</th><th class="num">排水能力</th><th class="num">1本あたり必要流量</th><th class="num">余裕率</th><th>判定</th></tr></thead><tbody>';
+      var perPipeReq = st.worstcase ? Qreq_total : (Qreq_total/count);
+      DOWNSPOUTS.forEach(function(dp){
+        var margin = ((dp.q - perPipeReq)/perPipeReq)*100;
+        var dstatus = statusFor(margin);
+        html += '<tr><td>'+dp.label+'</td><td class="num">'+fmt(dp.q,2)+' L/秒</td><td class="num">'+fmt(perPipeReq,2)+' L/秒</td>' +
+                '<td class="num">'+(margin>=0?'+':'')+fmt(margin,0)+'%</td>' +
+                '<td><span class="badge '+dstatus.cls+'">'+dstatus.label+'</span></td></tr>';
+      });
+      html += '</tbody></table>';
+      html += '</div>';
+    });
+
+    // summary banner
+    var issues = [];
+    if (!roofPitchOK) issues.push("屋根仕上材の勾配が不足している可能性があります（雨仕舞い上の課題）");
+    if (!allSystemsOK) issues.push("軒樋・竪樋の容量が不足している可能性があります");
+    var allOK = roofPitchOK && allSystemsOK;
+    var banner = allOK
+      ? '<div class="summary-banner good"><span class="icon">✓</span><span>入力条件では、屋根勾配・軒樋・竪樋のすべてで適合と判定されました。</span></div>'
+      : '<div class="summary-banner critical"><span class="icon">!</span><span>'+issues.join("／")+'。内容をご確認のうえ、勾配・本数・サイズの見直しをご検討ください。</span></div>';
+
+    $("results").innerHTML = banner + html +
+      '<div class="notice" style="margin-top:20px;">計算条件：降雨強度 '+rainfall+' mm/h　｜　軒樋勾配 '+slopeLabel+
+      '　｜　軒樋の物理排水能力 '+fmt(Q_gutter,2)+' L/秒（この勾配での実測値ベース）</div>';
+
+    $("results").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+
+  $("calcBtn").addEventListener("click", runCalc);
+  $("printBtn").addEventListener("click", function(){ window.print(); });
+
+  // init
+  updateAreaSummary();
+  renderDownspoutConfig();
+  updateRoofPitchCheck();
+})();
+</script>
+</body>
+</html>
